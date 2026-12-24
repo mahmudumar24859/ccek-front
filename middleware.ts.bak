@@ -1,0 +1,32 @@
+// middleware.ts
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+
+export function middleware(request: NextRequest) {
+  const token = request.cookies.get("token")?.value;
+  const role = request.cookies.get("user_role")?.value;
+  const { pathname } = request.nextUrl;
+
+  const adminRoles = ["SUPER_ADMIN", "ADMIN", "ADMISSIONS_OFFICER", "SCREENING_OFFICER", "FINANCE_OFFICER"];
+
+  // 1. Redirect unauthenticated users to login
+  if (!token && (pathname.startsWith("/admin") || pathname.startsWith("/applicant"))) {
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
+
+  // 2. Prevent non-admins from entering /admin pages
+  if (pathname.startsWith("/admin") && !adminRoles.includes(role || "")) {
+    return NextResponse.redirect(new URL("/applicant/dashboard", request.url));
+  }
+
+  // 3. Redirect admins accessing root applicant dashboard to admin dashboard
+  if (pathname === "/applicant/dashboard" && adminRoles.includes(role || "")) {
+    return NextResponse.redirect(new URL("/admin/dashboard", request.url));
+  }
+
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: ["/admin/:path*", "/applicant/:path*"],
+};
